@@ -1,25 +1,60 @@
 package cz.mareksmid.glassy
 
-import android.content.Context
-import android.view.Display
 import android.app.Presentation
+import android.content.Context
 import android.os.Bundle
+import android.view.Display
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
+class GlassesPresentation(context: Context, display: Display, val eyeContent: @Composable (Boolean, Int) -> Unit, val offset: () -> Int) :
+    Presentation(context, display),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
 
-class GlassesPresentation(context: Context, display: Display) : Presentation(context, display) {
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
+    private val savedStateController = SavedStateRegistryController.create(this)
 
-    lateinit var view: LoremView
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val viewModelStore: ViewModelStore get() = store
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateController.savedStateRegistry
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        view = LoremView(context)
-        setContentView(view)
+        savedStateController.performRestore(null)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
+
+        val composeView = ComposeView(context).apply {
+            setViewTreeLifecycleOwner(this@GlassesPresentation)
+            setViewTreeViewModelStoreOwner(this@GlassesPresentation)
+            setViewTreeSavedStateRegistryOwner(this@GlassesPresentation)
+            setContent { GlassesComponent(offset(), eyeContent = eyeContent) }
+        }
+        setContentView(composeView)
     }
 
-    fun setOffset(offset: Int) {
-        view.setOffset(offset)
+    override fun onStart() {
+        super.onStart()
+        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
     }
 
-
-
+    override fun onStop() {
+        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        store.clear()
+        super.onStop()
+    }
 }
