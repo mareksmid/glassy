@@ -1,19 +1,16 @@
 package cz.mareksmid.glassy
 
+import android.app.AlertDialog
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.lifecycle.lifecycleScope
 import androidx.pdf.PdfDocument
 import androidx.pdf.SandboxedPdfLoader
-import android.util.Log
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -22,9 +19,11 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
-    private var offset by mutableIntStateOf(0)
-    private var eyeContent: (@Composable (Boolean, Int) -> Unit)? = null
+    private var adjust by mutableFloatStateOf(1.0f)
+    private var eyeContent: (@Composable (Boolean, Float) -> Unit)? = null
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
+    private val pdfStateLeft = PdfViewerState()
+    private val pdfStateRight = PdfViewerState()
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = updatePresentations()
@@ -32,8 +31,15 @@ class MainActivity : ComponentActivity() {
         override fun onDisplayChanged(displayId: Int) = updatePresentations()
     }
 
-    fun changeOffsetBy(by: Int) {
-        offset += by
+    fun changeAdjustBy(by: Float) {
+        adjust *= by
+    }
+
+    fun scrollPdfBy(dy: Float) {
+        lifecycleScope.launch {
+            pdfStateLeft.zoomScroll { scrollBy(Offset(0f, dy)) }
+            pdfStateRight.zoomScroll { scrollBy(Offset(0f, dy)) }
+        }
     }
 
     private fun openPdf(uri: Uri) {
@@ -44,9 +50,18 @@ class MainActivity : ComponentActivity() {
                 loader.openDocument(uri)
             } catch (ex: Exception) {
                 Log.e(TAG, "Failed to open document $uri", ex)
+
+                val alertDialog = AlertDialog.Builder(this@MainActivity).create()
+                alertDialog.setTitle("Loading failed")
+                alertDialog.setMessage("Failed to load the document $uri: ${ex.message}")
+                alertDialog.setButton(
+                    AlertDialog.BUTTON_NEUTRAL, "OK",
+                    { dialog, which -> dialog.dismiss() }
+                )
+                alertDialog.show()
                 null
             }
-            eyeContent = pdfDocument?.let { d -> { _, _ -> PdfComponent(d) } };
+            eyeContent = pdfDocument?.let { d -> { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
             updatePresentations()
         }
     }
@@ -57,7 +72,7 @@ class MainActivity : ComponentActivity() {
         setContent { LoadingComponent(
             main = this,
             onFileSelected = { uri -> openPdf(uri); },
-            onCalibration =  { eyeContent = { left, off -> CalibrationComponent(off, if (left) "left" else "right") }; updatePresentations() }
+            onCalibration =  { eyeContent = { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") }; updatePresentations() }
         ) }
 
         updatePresentations()
@@ -98,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
         for (display in external) {
             presentations.remove(display.displayId)?.dismiss()   // drop stale content
-            val p = GlassesPresentation(this, display, content, { offset })
+            val p = GlassesPresentation(this, display, content, { adjust })
             p.show()
             presentations[display.displayId] = p
         }

@@ -22,7 +22,7 @@ private val BorderColor = Color(0xFF5A82C8)
 
 @Composable
 fun CalibrationComponent(
-    offset: Int,
+    adjust: Float,
     label: String,
 ) {
     val loremIpsum = listOf(
@@ -36,7 +36,7 @@ fun CalibrationComponent(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .padding(top = 112.dp)
-            .padding(horizontal = 6.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(CardColor)
@@ -44,7 +44,7 @@ fun CalibrationComponent(
             .padding(12.dp)
     ) {
         loremIpsum.forEach { line -> MyText(line) }
-        MyText("offset: $offset")
+        MyText("adjust: $adjust")
         MyText(label)
     }
 }
@@ -54,7 +54,7 @@ private fun MyText(text: String) {
     Text(
         text = text,
         color = Color.White,
-        fontSize = 14.sp,
+        fontSize = 64.sp,
         softWrap = false,
         maxLines = 1,
         overflow = TextOverflow.Clip,

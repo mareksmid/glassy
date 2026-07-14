@@ -3,10 +3,17 @@ package cz.mareksmid.glassy
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -48,15 +56,23 @@ fun LoadingComponent(
             Text("Calibration")
         }
 
-        Button(onClick = {main.changeOffsetBy(-5)}) {
-            Text("Offset -")
-        }
-        Button(onClick = {main.changeOffsetBy(+5)}) {
-            Text("Offset +")
+        Row() {
+            Button(onClick = { main.changeAdjustBy(0.99f) }) {
+                Text("Adjust -")
+            }
+            Button(onClick = { main.changeAdjustBy(1.01f) }) {
+                Text("Adjust +")
+            }
         }
 
-        selectedFile?.let { uri ->
-            Text(uri.toString())
-        }
+        Column(modifier = Modifier
+            .background(Color.Green)
+            .width(100.dp).height(200.dp)
+            .scrollable(
+                rememberScrollableState({delta -> main.scrollPdfBy(delta); delta}),
+                Orientation.Vertical
+            )
+        ) { }
+
     }
 }
