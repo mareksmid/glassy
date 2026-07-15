@@ -1,6 +1,7 @@
 package cz.mareksmid.glassy
 
 import android.app.AlertDialog
+import android.content.Context
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
@@ -8,10 +9,21 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
 import androidx.pdf.PdfDocument
 import androidx.pdf.SandboxedPdfLoader
+import androidx.pdf.compose.PdfViewerState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 class MainActivity : ComponentActivity() {
 
@@ -19,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
+    private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)
     private var eyeContent: (@Composable (Boolean, Float) -> Unit)? = null
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
@@ -33,6 +46,9 @@ class MainActivity : ComponentActivity() {
 
     fun changeAdjustBy(by: Float) {
         adjust *= by
+        lifecycleScope.launch {
+            dataStore.edit { prefs -> prefs[ADJUST_KEY] = adjust }
+        }
     }
 
     fun scrollPdfBy(dy: Float) {
@@ -69,6 +85,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         displayManager = getSystemService(DISPLAY_SERVICE) as DisplayManager
+        lifecycleScope.launch {
+            adjust = dataStore.data.map { prefs -> prefs[ADJUST_KEY] ?: 1.0f }.first()
+        }
         setContent { LoadingComponent(
             main = this,
             onFileSelected = { uri -> openPdf(uri); },
