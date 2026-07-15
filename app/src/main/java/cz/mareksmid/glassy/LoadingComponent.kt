@@ -27,30 +27,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Composable
+@androidx.media3.common.util.UnstableApi
 fun LoadingComponent(
     main: MainActivity,
     modifier: Modifier = Modifier,
-    onFileSelected: (Uri) -> Unit = {},
+    onPdfSelected: (Uri) -> Unit = {},
+    onVideoSelected: (Uri) -> Unit = {},
     onCalibration: () -> Unit = {},
 ) {
-    var selectedFile by remember { mutableStateOf<Uri?>(null) }
-
-    val openFileLauncher = rememberLauncherForActivityResult(
+    @Composable
+    fun openFileLauncher(onFileSelected: (Uri) -> Unit) = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            selectedFile = uri
             onFileSelected(uri)
         }
     }
+
+    val openPdfLauncher = openFileLauncher(onPdfSelected)
+    val openVideoLauncher = openFileLauncher(onVideoSelected)
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Button(onClick = { openFileLauncher.launch(arrayOf("application/pdf")) }) {
-            Text("Open file")
+        Button(onClick = { openPdfLauncher.launch(arrayOf("application/pdf")) }) {
+            Text("Open PDF")
+        }
+        Button(onClick = { openVideoLauncher.launch(arrayOf("video/*")) }) {
+            Text("Open video")
         }
         Button(onClick = { onCalibration() }) {
             Text("Calibration")

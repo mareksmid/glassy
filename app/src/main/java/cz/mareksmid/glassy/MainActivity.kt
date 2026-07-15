@@ -16,6 +16,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.pdf.PdfDocument
 import androidx.pdf.SandboxedPdfLoader
 import androidx.pdf.compose.PdfViewerState
@@ -25,6 +27,7 @@ import kotlinx.coroutines.launch
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+@androidx.media3.common.util.UnstableApi
 class MainActivity : ComponentActivity() {
 
     val TAG = "Glassy"
@@ -33,8 +36,9 @@ class MainActivity : ComponentActivity() {
     private val presentations = HashMap<Int, GlassesPresentation>()
     private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)
-    private var eyeContent by mutableStateOf<(@Composable (Boolean, Float) -> Unit)?>(null)
+    private var glassesContent by mutableStateOf<(@Composable () -> Unit)?>(null)
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
+    private var player by mutableStateOf<ExoPlayer?>(null)
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
 
@@ -77,8 +81,21 @@ class MainActivity : ComponentActivity() {
                 alertDialog.show()
                 null
             }
-            eyeContent = pdfDocument?.let { d -> { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
+            glassesContent = pdfDocument?.let { d ->
+                { GlassesComponent(adjust) { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
+            }
         }
+    }
+
+    private fun openVideo(uri: Uri) {
+        player?.release()
+        player = ExoPlayer.Builder(this).build().apply {
+            val mediaItem = MediaItem.fromUri(uri)
+            setMediaItem(mediaItem)
+            prepare()
+            playWhenReady = true
+        }
+        glassesContent = player?.let { p -> { VideoComponent(p, adjust) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,8 +106,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent { LoadingComponent(
             main = this,
-            onFileSelected = { uri -> openPdf(uri); },
-            onCalibration =  { eyeContent = { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") }; }
+            onPdfSelected = { uri -> openPdf(uri); },
+            onVideoSelected = { uri -> openVideo(uri); },
+            onCalibration =  { glassesContent = { GlassesComponent(adjust) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } }; }
         ) }
 
         updatePresentations()
@@ -125,7 +143,7 @@ class MainActivity : ComponentActivity() {
         }
 
         external.filter { !presentations.containsKey(it.displayId) }.forEach { display ->
-            val p = GlassesPresentation(this, display, { eyeContent }, { adjust })
+            val p = GlassesPresentation(this, display, { glassesContent })
             try {
                 p.show()
                 presentations[display.displayId] = p
