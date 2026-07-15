@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
     private val presentations = HashMap<Int, GlassesPresentation>()
     private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)
-    private var eyeContent: (@Composable (Boolean, Float) -> Unit)? = null
+    private var eyeContent by mutableStateOf<(@Composable (Boolean, Float) -> Unit)?>(null)
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -78,7 +78,6 @@ class MainActivity : ComponentActivity() {
                 null
             }
             eyeContent = pdfDocument?.let { d -> { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
-            updatePresentations()
         }
     }
 
@@ -91,7 +90,7 @@ class MainActivity : ComponentActivity() {
         setContent { LoadingComponent(
             main = this,
             onFileSelected = { uri -> openPdf(uri); },
-            onCalibration =  { eyeContent = { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") }; updatePresentations() }
+            onCalibration =  { eyeContent = { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") }; }
         ) }
 
         updatePresentations()
@@ -124,17 +123,16 @@ class MainActivity : ComponentActivity() {
         presentations.keys.filter { it !in liveIds }.forEach { id ->
             presentations.remove(id)?.dismiss()
         }
-        val content = eyeContent
-        if (content == null) {
-            external.forEach { presentations.remove(it.displayId)?.dismiss() }
-            return
-        }
 
-        for (display in external) {
-            presentations.remove(display.displayId)?.dismiss()   // drop stale content
-            val p = GlassesPresentation(this, display, content, { adjust })
-            p.show()
-            presentations[display.displayId] = p
+        external.filter { !presentations.containsKey(it.displayId) }.forEach { display ->
+            val p = GlassesPresentation(this, display, { eyeContent }, { adjust })
+            try {
+                p.show()
+                presentations[display.displayId] = p
+            } catch (ex: Exception) {
+                Log.e(TAG, "Failed to show presentation on display ${display.displayId}", ex)
+                p.dismiss()
+            }
         }
     }
 

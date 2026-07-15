@@ -18,7 +18,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
-class GlassesPresentation(context: Context, display: Display, val eyeContent: @Composable (Boolean, Float) -> Unit, val adjust: () -> Float) :
+class GlassesPresentation(context: Context, display: Display, val eyeContent: () -> (@Composable (Boolean, Float) -> Unit)?, val adjust: () -> Float) :
     Presentation(context, display),
     LifecycleOwner,
     ViewModelStoreOwner,
@@ -42,7 +42,10 @@ class GlassesPresentation(context: Context, display: Display, val eyeContent: @C
             setViewTreeLifecycleOwner(this@GlassesPresentation)
             setViewTreeViewModelStoreOwner(this@GlassesPresentation)
             setViewTreeSavedStateRegistryOwner(this@GlassesPresentation)
-            setContent { GlassesComponent(adjust(), eyeContent = eyeContent) }
+            setContent {
+                val content = eyeContent()
+                content?.let { GlassesComponent(adjust(), eyeContent = it) }
+            }
         }
         setContentView(composeView)
     }

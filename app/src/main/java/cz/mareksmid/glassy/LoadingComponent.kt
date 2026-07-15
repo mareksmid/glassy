@@ -67,7 +67,7 @@ fun LoadingComponent(
 
         Column(modifier = Modifier
             .background(Color.Green)
-            .width(100.dp).height(200.dp)
+            .width(200.dp).height(400.dp)
             .scrollable(
                 rememberScrollableState({delta -> main.scrollPdfBy(delta); delta}),
                 Orientation.Vertical
