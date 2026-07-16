@@ -39,7 +39,6 @@ private fun Eye(
 ) {
     Column(
         modifier.background(BgColor)
-        .scale(if (adjust > 1) 1.0f / adjust else adjust )
         .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 layout(placeable.width, placeable.height) {
@@ -49,6 +48,7 @@ private fun Eye(
                     )
                 }
             }
+        .scale(if (adjust > 1) 1.0f / adjust else adjust )
     ) {
         eyeContent(left, adjust)
     }
