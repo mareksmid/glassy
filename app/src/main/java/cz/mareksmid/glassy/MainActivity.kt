@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private var glassesContent by mutableStateOf<(@Composable () -> Unit)?>(null)
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
     private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
+    private var videoPlaying by mutableStateOf(false)
 
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
             prepare()
             playWhenReady = true
         }
+        videoPlaying = true;
         glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom) } }
     }
 
@@ -113,10 +115,11 @@ class MainActivity : ComponentActivity() {
         }
         setContent { LoadingComponent(
             onChangeAdjust = ::changeAdjust,
-            onChangeZoom = {f -> run { zoom = f(zoom) } },
+            onChangeZoom = {f -> zoom = f(zoom) },
             onScrollBy = ::scrollBy,
             onPdfSelected = { uri -> openPdf(uri); },
             onVideoSelected = { uri -> openVideo(uri); },
+            onVideoStartStop = { if (videoPlaying) videoPlayer?.pause() else videoPlayer?.play(); videoPlaying = !videoPlaying },
             onCalibration =  { glassesContent = { GlassesComponent(adjust, zoom) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } }; }
         ) }
 
