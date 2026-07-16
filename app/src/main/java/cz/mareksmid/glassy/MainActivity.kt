@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
     private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
     private var videoPlaying by mutableStateOf(false)
+    private var videoSbsMode by mutableStateOf(false)
 
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
             adjust = dataStore.data.map { prefs -> prefs[ADJUST_KEY] ?: 1.0f }.first()
         }
         setContent { LoadingComponent(
+            videoSbsMode = videoSbsMode,
+            onVideoSbsMode = { videoSbsMode = it },
             onChangeAdjust = ::changeAdjust,
             onChangeZoom = {f -> zoom = f(zoom) },
             onScrollBy = ::scrollBy,

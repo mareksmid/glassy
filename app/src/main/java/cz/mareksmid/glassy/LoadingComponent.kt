@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 @androidx.media3.common.util.UnstableApi
 fun LoadingComponent(
     modifier: Modifier = Modifier,
+    videoSbsMode: Boolean = false,
     onPdfSelected: (Uri) -> Unit = {},
     onVideoSelected: (Uri) -> Unit = {},
     onCalibration: () -> Unit = {},
@@ -33,6 +35,7 @@ fun LoadingComponent(
     onChangeZoom: ((Float) -> Float) -> Unit = {},
     onScrollBy: (Float) -> Unit = {},
     onVideoStartStop: () -> Unit = {},
+    onVideoSbsMode: (Boolean) -> Unit = {},
 ) {
     @Composable
     fun openFileLauncher(onFileSelected: (Uri) -> Unit) = rememberLauncherForActivityResult(
@@ -56,6 +59,10 @@ fun LoadingComponent(
         }
         Button(onClick = { openVideoLauncher.launch(arrayOf("video/*")) }) {
             Text("Open video")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(videoSbsMode, onCheckedChange = { onVideoSbsMode(it) })
+            Text("Video SBS mode")
         }
         Button(onClick = { onCalibration() }) {
             Text("Calibration")
