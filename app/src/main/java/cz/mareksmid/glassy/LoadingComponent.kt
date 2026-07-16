@@ -29,11 +29,13 @@ import androidx.compose.ui.unit.dp
 @Composable
 @androidx.media3.common.util.UnstableApi
 fun LoadingComponent(
-    main: MainActivity,
     modifier: Modifier = Modifier,
     onPdfSelected: (Uri) -> Unit = {},
     onVideoSelected: (Uri) -> Unit = {},
     onCalibration: () -> Unit = {},
+    onChangeAdjust: ((Float) -> Float) -> Unit = {},
+    onChangeZoom: ((Float) -> Float) -> Unit = {},
+    onScrollBy: (Float) -> Unit = {},
 ) {
     @Composable
     fun openFileLauncher(onFileSelected: (Uri) -> Unit) = rememberLauncherForActivityResult(
@@ -63,11 +65,23 @@ fun LoadingComponent(
         }
 
         Row() {
-            Button(onClick = { main.changeAdjustBy(0.99f) }) {
+            Button(onClick = { onChangeAdjust { a -> a * 0.99f } }) {
                 Text("Adjust -")
             }
-            Button(onClick = { main.changeAdjustBy(1.01f) }) {
+            Button(onClick = { onChangeAdjust { a -> a * 1.01f } }) {
                 Text("Adjust +")
+            }
+        }
+
+        Row() {
+            Button(onClick = { onChangeZoom { z -> z * 0.99f } }) {
+                Text("Zoom -")
+            }
+            Button(onClick = { onChangeZoom { _ -> 1.0f } }) {
+                Text("Zoom reset")
+            }
+            Button(onClick = { onChangeZoom { z -> z * 1.01f } }) {
+                Text("Zoom +")
             }
         }
 
@@ -75,7 +89,7 @@ fun LoadingComponent(
             .background(Color.Green)
             .width(200.dp).height(400.dp)
             .scrollable(
-                rememberScrollableState({delta -> main.scrollPdfBy(delta); delta}),
+                rememberScrollableState({delta -> onScrollBy(delta); delta}),
                 Orientation.Vertical
             )
         ) { }

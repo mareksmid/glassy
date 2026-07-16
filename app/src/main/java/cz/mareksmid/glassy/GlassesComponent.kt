@@ -11,16 +11,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 
 @Composable
-fun GlassesComponent(adjust: Float, modifier: Modifier = Modifier, eyeContent: @Composable (Boolean, Float) -> Unit) {
+fun GlassesComponent(adjust: Float, zoom: Float, modifier: Modifier = Modifier, eyeContent: @Composable (Boolean, Float) -> Unit) {
     Row(modifier.fillMaxSize()) {
         Eye(
             adjust = adjust,
+            zoom = zoom,
             left = true,
             modifier = Modifier.weight(1f).fillMaxSize(),
             eyeContent = eyeContent,
         )
         Eye(
             adjust = adjust,
+            zoom = zoom,
             left = false,
             modifier = Modifier.weight(1f).fillMaxSize(),
             eyeContent = eyeContent,
@@ -33,6 +35,7 @@ private val BgColor = Color(0xFF14161E)
 @Composable
 private fun Eye(
     adjust: Float,
+    zoom: Float,
     left: Boolean,
     modifier: Modifier = Modifier,
     eyeContent: @Composable (Boolean, Float) -> Unit,
@@ -49,6 +52,7 @@ private fun Eye(
                 }
             }
         .scale(if (adjust > 1) 1.0f / adjust else adjust )
+        .scale(zoom)
     ) {
         eyeContent(left, adjust)
     }

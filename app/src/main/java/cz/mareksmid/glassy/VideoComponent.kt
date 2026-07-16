@@ -26,6 +26,7 @@ import javax.microedition.khronos.opengles.GL10
 fun VideoComponent(
     player: ExoPlayer,
     adjust: Float,
+    zoom: Float,
     modifier: Modifier = Modifier,
 ) {
     val renderer = remember(player) { StereoVideoRenderer(player) }
@@ -41,6 +42,7 @@ fun VideoComponent(
         },
         update = { view ->
             renderer.setAdjust(adjust)
+            renderer.setZoom(zoom)
             view.requestRender()
         },
         onRelease = { renderer.release() },
@@ -68,6 +70,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
     private val mvpMatrix = FloatArray(16)
 
     @Volatile private var adjust = 1.0f
+    @Volatile private var zoom = 1.0f
     @Volatile private var videoAspect = 16f / 9f
     private var viewWidth = 1
     private var viewHeight = 1
@@ -99,6 +102,10 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
 
     fun setAdjust(value: Float) {
         adjust = value
+    }
+
+    fun setZoom(value: Float) {
+        zoom = value
     }
 
     private fun applyVideoSize(videoSize: VideoSize) {
@@ -205,7 +212,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
 
         GLES20.glUniformMatrix4fv(uStMatrixLoc, 1, false, stMatrix, 0)
 
-        val s = if (adjust > 1f) 1f / adjust else adjust
+        val s = (if (adjust > 1f) 1f / adjust else adjust) * zoom
         val halfW = viewWidth / 2
         // Fit video width to a half; keep aspect. NDC half-height of the quad within the viewport.
         val yHalf = if (videoAspect > 0f) (halfW.toFloat() / videoAspect) / viewHeight else 0.5f

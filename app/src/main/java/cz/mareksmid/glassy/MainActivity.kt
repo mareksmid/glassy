@@ -34,11 +34,15 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
+
     private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)
+    private var zoom by mutableFloatStateOf(1.0f)
+
     private var glassesContent by mutableStateOf<(@Composable () -> Unit)?>(null)
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
-    private var player by mutableStateOf<ExoPlayer?>(null)
+    private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
+
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
 
@@ -48,14 +52,14 @@ class MainActivity : ComponentActivity() {
         override fun onDisplayChanged(displayId: Int) = updatePresentations()
     }
 
-    fun changeAdjustBy(by: Float) {
-        adjust *= by
+    fun changeAdjust(f: (Float) -> Float) {
+        adjust = f(adjust)
         lifecycleScope.launch {
             dataStore.edit { prefs -> prefs[ADJUST_KEY] = adjust }
         }
     }
 
-    fun scrollPdfBy(dy: Float) {
+    fun scrollBy(dy: Float) {
         lifecycleScope.launch {
             pdfStateLeft.zoomScroll { scrollBy(Offset(0f, dy)) }
             pdfStateRight.zoomScroll { scrollBy(Offset(0f, dy)) }
@@ -82,20 +86,20 @@ class MainActivity : ComponentActivity() {
                 null
             }
             glassesContent = pdfDocument?.let { d ->
-                { GlassesComponent(adjust) { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
+                { GlassesComponent(adjust, zoom) { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
             }
         }
     }
 
     private fun openVideo(uri: Uri) {
-        player?.release()
-        player = ExoPlayer.Builder(this).build().apply {
+        videoPlayer?.release()
+        videoPlayer = ExoPlayer.Builder(this).build().apply {
             val mediaItem = MediaItem.fromUri(uri)
             setMediaItem(mediaItem)
             prepare()
             playWhenReady = true
         }
-        glassesContent = player?.let { p -> { VideoComponent(p, adjust) } }
+        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,10 +109,12 @@ class MainActivity : ComponentActivity() {
             adjust = dataStore.data.map { prefs -> prefs[ADJUST_KEY] ?: 1.0f }.first()
         }
         setContent { LoadingComponent(
-            main = this,
+            onChangeAdjust = ::changeAdjust,
+            onChangeZoom = {f -> run { zoom = f(zoom) } },
+            onScrollBy = ::scrollBy,
             onPdfSelected = { uri -> openPdf(uri); },
             onVideoSelected = { uri -> openVideo(uri); },
-            onCalibration =  { glassesContent = { GlassesComponent(adjust) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } }; }
+            onCalibration =  { glassesContent = { GlassesComponent(adjust, zoom) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } }; }
         ) }
 
         updatePresentations()
