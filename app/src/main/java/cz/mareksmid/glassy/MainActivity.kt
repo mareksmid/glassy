@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
 
+    private val VIDEO_SEEK_MULTIPLIER_MS = 10L
+
     private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)
     private var zoom by mutableFloatStateOf(1.0f)
@@ -52,18 +54,19 @@ class MainActivity : ComponentActivity() {
         override fun onDisplayChanged(displayId: Int) = updatePresentations()
     }
 
-    fun changeAdjust(f: (Float) -> Float) {
+    private fun changeAdjust(f: (Float) -> Float) {
         adjust = f(adjust)
         lifecycleScope.launch {
             dataStore.edit { prefs -> prefs[ADJUST_KEY] = adjust }
         }
     }
 
-    fun scrollBy(dy: Float) {
+    private fun scrollBy(dy: Float) {
         lifecycleScope.launch {
             pdfStateLeft.zoomScroll { scrollBy(Offset(0f, dy)) }
             pdfStateRight.zoomScroll { scrollBy(Offset(0f, dy)) }
         }
+        videoPlayer?.let { it.seekTo(it.currentPosition + (VIDEO_SEEK_MULTIPLIER_MS * dy).toLong()) }
     }
 
     private fun openPdf(uri: Uri) {
