@@ -8,45 +8,108 @@ import android.opengl.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
+private const val POSITION_VIEW_TIME_MS = 1000L
+
 @Composable
 fun VideoComponent(
     player: ExoPlayer,
     adjust: Float,
     zoom: Float,
+    showTime: Boolean,
+    onShowTimeOver: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val renderer = remember(player) { StereoVideoRenderer(player) }
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            GLSurfaceView(context).apply {
-                setEGLContextClientVersion(2)
-                setRenderer(renderer)
-                renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-                renderer.attachView(this)
+    var positionMs by remember(player) { mutableLongStateOf(-1L) }
+
+    LaunchedEffect(player, showTime) {
+        if (showTime) {
+            positionMs = player.currentPosition
+            delay(POSITION_VIEW_TIME_MS)
+            positionMs = -1L
+            onShowTimeOver()
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                GLSurfaceView(context).apply {
+                    setEGLContextClientVersion(2)
+                    setRenderer(renderer)
+                    renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+                    renderer.attachView(this)
+                }
+            },
+            update = { view ->
+                renderer.setAdjust(adjust)
+                renderer.setZoom(zoom)
+                view.requestRender()
+            },
+            onRelease = { renderer.release() },
+        )
+
+        if (positionMs >= 0) {
+            Row(Modifier.fillMaxSize()) {
+                val label = formatTime(positionMs)
+                EyePositionText(label, adjust, left = true)
+                EyePositionText(label, adjust, left = false)
             }
-        },
-        update = { view ->
-            renderer.setAdjust(adjust)
-            renderer.setZoom(zoom)
-            view.requestRender()
-        },
-        onRelease = { renderer.release() },
-    )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.EyePositionText(text: String, adjust: Float, left: Boolean) {
+    BoxWithConstraints(
+        modifier = Modifier.weight(1f).fillMaxSize(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 32.sp,
+            modifier = Modifier
+                .offset(x = maxWidth / 2 * (1f - adjust) * (if (left) 1f else -1f))
+                .padding(bottom = 24.dp),
+        )
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = ms / 1000
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 private class StereoVideoRenderer(private val player: ExoPlayer) :

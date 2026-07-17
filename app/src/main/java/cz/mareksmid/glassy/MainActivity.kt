@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
     private var videoPlaying by mutableStateOf(false)
     private var videoSbsMode by mutableStateOf(false)
+    private var showVideoTime by mutableStateOf(false)
 
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
             pdfStateRight.zoomScroll { scrollBy(Offset(0f, dy)) }
         }
         videoPlayer?.let { it.seekTo(it.currentPosition + (VIDEO_SEEK_MULTIPLIER_MS * dy).toLong()) }
+        showVideoTime = true;
     }
 
     private fun openPdf(uri: Uri) {
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity() {
             playWhenReady = true
         }
         videoPlaying = true;
-        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom) } }
+        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, showVideoTime, onShowTimeOver = {showVideoTime = false}) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
