@@ -46,6 +46,7 @@ fun VideoComponent(
     adjust: Float,
     zoom: Float,
     showTime: Boolean,
+    sbsMode: Boolean,
     onShowTimeOver: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +76,7 @@ fun VideoComponent(
             update = { view ->
                 renderer.setAdjust(adjust)
                 renderer.setZoom(zoom)
+                renderer.setSbsMode(sbsMode)
                 view.requestRender()
             },
             onRelease = { renderer.release() },
@@ -128,12 +130,15 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
     private var uMvpLoc = 0
     private var uStMatrixLoc = 0
     private var uTextureLoc = 0
+    private var uUvScaleLoc = 0
+    private var uUvOffsetLoc = 0
 
     private val stMatrix = FloatArray(16)
     private val mvpMatrix = FloatArray(16)
 
     @Volatile private var adjust = 1.0f
     @Volatile private var zoom = 1.0f
+    @Volatile private var sbsMode = false
     @Volatile private var videoAspect = 16f / 9f
     private var viewWidth = 1
     private var viewHeight = 1
@@ -169,6 +174,10 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
 
     fun setZoom(value: Float) {
         zoom = value
+    }
+
+    fun setSbsMode(value: Boolean) {
+        sbsMode = value
     }
 
     private fun applyVideoSize(videoSize: VideoSize) {
@@ -211,6 +220,8 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
         uMvpLoc = GLES20.glGetUniformLocation(program, "uMvp")
         uStMatrixLoc = GLES20.glGetUniformLocation(program, "uStMatrix")
         uTextureLoc = GLES20.glGetUniformLocation(program, "sTexture")
+        uUvScaleLoc = GLES20.glGetUniformLocation(program, "uUvScale")
+        uUvOffsetLoc = GLES20.glGetUniformLocation(program, "uUvOffset")
 
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
@@ -275,17 +286,26 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
 
         GLES20.glUniformMatrix4fv(uStMatrixLoc, 1, false, stMatrix, 0)
 
+        val sbs = sbsMode
         val s = (if (adjust > 1f) 1f / adjust else adjust) * zoom
         val halfW = viewWidth / 2
+        // In SBS each eye shows half the frame width, so its aspect is half the frame's.
+        val eyeAspect = if (sbs) videoAspect / 2f else videoAspect
         // Fit video width to a half; keep aspect. NDC half-height of the quad within the viewport.
-        val yHalf = if (videoAspect > 0f) (halfW.toFloat() / videoAspect) / viewHeight else 0.5f
+        val yHalf = if (eyeAspect > 0f) (halfW.toFloat() / eyeAspect) / viewHeight else 0.5f
 
-        drawEye(vpX = 0, vpW = halfW, left = true, s = s, yHalf = yHalf)
-        drawEye(vpX = halfW, vpW = viewWidth - halfW, left = false, s = s, yHalf = yHalf)
+        drawEye(vpX = 0, vpW = halfW, left = true, s = s, yHalf = yHalf, sbs = sbs)
+        drawEye(vpX = halfW, vpW = viewWidth - halfW, left = false, s = s, yHalf = yHalf, sbs = sbs)
     }
 
-    private fun drawEye(vpX: Int, vpW: Int, left: Boolean, s: Float, yHalf: Float) {
+    private fun drawEye(vpX: Int, vpW: Int, left: Boolean, s: Float, yHalf: Float, sbs: Boolean) {
         GLES20.glViewport(vpX, 0, vpW, viewHeight)
+
+        // In SBS the eye samples its own half of the frame; otherwise the whole frame.
+        // Applied before uStMatrix, which maps these normalized coords onto the texture.
+        GLES20.glUniform2f(uUvScaleLoc, if (sbs) 0.5f else 1f, 1f)
+        GLES20.glUniform2f(uUvOffsetLoc, if (sbs && !left) 0.5f else 0f, 0f)
+
         // Same horizontal convergence shift GlassesComponent applies, expressed in the half's NDC.
         val tx = (if (left) 1f else -1f) * (1f - adjust)
         Matrix.setIdentityM(mvpMatrix, 0)
@@ -303,10 +323,13 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
             attribute vec2 aTexCoord;
             uniform mat4 uMvp;
             uniform mat4 uStMatrix;
+            uniform vec2 uUvScale;
+            uniform vec2 uUvOffset;
             varying vec2 vTexCoord;
             void main() {
                 gl_Position = uMvp * vec4(aPosition, 0.0, 1.0);
-                vTexCoord = (uStMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
+                vec2 uv = aTexCoord * uUvScale + uUvOffset;
+                vTexCoord = (uStMatrix * vec4(uv, 0.0, 1.0)).xy;
             }
         """
 

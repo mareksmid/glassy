@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
             playWhenReady = true
         }
         videoPlaying = true;
-        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, showVideoTime, onShowTimeOver = {showVideoTime = false}) } }
+        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, showVideoTime, videoSbsMode, onShowTimeOver = {showVideoTime = false}) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
