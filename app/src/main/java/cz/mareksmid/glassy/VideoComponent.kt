@@ -7,6 +7,7 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Surface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
@@ -38,27 +40,27 @@ import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-private const val POSITION_VIEW_TIME_MS = 1000L
 
 @Composable
 fun VideoComponent(
     player: ExoPlayer,
     adjust: Float,
     zoom: Float,
-    showTime: Boolean,
+    seekToken: Int,
     sbsMode: Boolean,
-    onShowTimeOver: () -> Unit = {},
+    onVideoPlaying: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val renderer = remember(player) { StereoVideoRenderer(player) }
+    val POSITION_VIEW_TIME_MS = 1000L
+
+    val renderer = remember(player) { StereoVideoRenderer(player, onVideoPlaying) }
     var positionMs by remember(player) { mutableLongStateOf(-1L) }
 
-    LaunchedEffect(player, showTime) {
-        if (showTime) {
+    LaunchedEffect(player, seekToken) {
+        if (seekToken > 0) {
             positionMs = player.currentPosition
             delay(POSITION_VIEW_TIME_MS)
             positionMs = -1L
-            onShowTimeOver()
         }
     }
 
@@ -114,7 +116,7 @@ private fun formatTime(ms: Long): String {
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
-private class StereoVideoRenderer(private val player: ExoPlayer) :
+private class StereoVideoRenderer(private val player: ExoPlayer, onVideoPlaying: (Boolean) -> Unit) :
     GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -157,6 +159,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
 
     private val videoSizeListener = object : Player.Listener {
         override fun onVideoSizeChanged(videoSize: VideoSize) = applyVideoSize(videoSize)
+        override fun onIsPlayingChanged(isPlaying: Boolean) = onVideoPlaying(isPlaying)
     }
 
     fun attachView(view: GLSurfaceView) {
@@ -287,12 +290,14 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
         GLES20.glUniformMatrix4fv(uStMatrixLoc, 1, false, stMatrix, 0)
 
         val sbs = sbsMode
-        val s = (if (adjust > 1f) 1f / adjust else adjust) * zoom
         val halfW = viewWidth / 2
         // In SBS each eye shows half the frame width, so its aspect is half the frame's.
         val eyeAspect = if (sbs) videoAspect / 2f else videoAspect
         // Fit video width to a half; keep aspect. NDC half-height of the quad within the viewport.
         val yHalf = if (eyeAspect > 0f) (halfW.toFloat() / eyeAspect) / viewHeight else 0.5f
+        // A frame taller than the viewport would overflow, so shrink it back to fit inside.
+        val fit = if (yHalf > 1f) 1f / yHalf else 1f
+        val s = (if (adjust > 1f) 1f / adjust else adjust) * zoom * fit
 
         drawEye(vpX = 0, vpW = halfW, left = true, s = s, yHalf = yHalf, sbs = sbs)
         drawEye(vpX = halfW, vpW = viewWidth - halfW, left = false, s = s, yHalf = yHalf, sbs = sbs)
@@ -352,18 +357,43 @@ private class StereoVideoRenderer(private val player: ExoPlayer) :
                     position(0)
                 }
 
+        @UnstableApi
         private fun buildProgram(vertexSrc: String, fragmentSrc: String): Int {
+            val vertexShader = compileShader(GLES20.GL_VERTEX_SHADER, vertexSrc)
+            val fragmentShader = compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentSrc)
             val program = GLES20.glCreateProgram()
-            GLES20.glAttachShader(program, compileShader(GLES20.GL_VERTEX_SHADER, vertexSrc))
-            GLES20.glAttachShader(program, compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentSrc))
+            GLES20.glAttachShader(program, vertexShader)
+            GLES20.glAttachShader(program, fragmentShader)
             GLES20.glLinkProgram(program)
+
+            val status = IntArray(1)
+            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0)
+            if (status[0] == 0) {
+                val log = GLES20.glGetProgramInfoLog(program)
+                GLES20.glDeleteProgram(program)
+                Log.e(MainActivity.TAG, "Failed to link program: $log")
+                throw IllegalStateException("Failed to link program: $log")
+            }
+
+            GLES20.glDeleteShader(vertexShader)
+            GLES20.glDeleteShader(fragmentShader)
             return program
         }
 
+        @UnstableApi
         private fun compileShader(type: Int, src: String): Int {
             val shader = GLES20.glCreateShader(type)
             GLES20.glShaderSource(shader, src)
             GLES20.glCompileShader(shader)
+
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) {
+                val log = GLES20.glGetShaderInfoLog(shader)
+                GLES20.glDeleteShader(shader)
+                Log.e(MainActivity.TAG, "Failed to compile shader: $log")
+                throw IllegalStateException("Failed to compile shader: $log")
+            }
             return shader
         }
     }

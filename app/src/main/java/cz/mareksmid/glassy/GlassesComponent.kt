@@ -51,8 +51,7 @@ private fun Eye(
                     )
                 }
             }
-        .scale(if (adjust > 1) 1.0f / adjust else adjust )
-        .scale(zoom)
+        .scale((if (adjust > 1) 1.0f / adjust else adjust) * zoom)
     ) {
         eyeContent(left, adjust)
     }

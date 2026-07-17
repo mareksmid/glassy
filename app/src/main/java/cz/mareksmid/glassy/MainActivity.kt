@@ -16,7 +16,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.pdf.PdfDocument
 import androidx.pdf.SandboxedPdfLoader
@@ -27,10 +29,12 @@ import kotlinx.coroutines.launch
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-@androidx.media3.common.util.UnstableApi
+@UnstableApi
 class MainActivity : ComponentActivity() {
 
-    val TAG = "Glassy"
+    companion object {
+        const val TAG = "Glassy"
+    }
 
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
@@ -46,7 +50,7 @@ class MainActivity : ComponentActivity() {
     private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
     private var videoPlaying by mutableStateOf(false)
     private var videoSbsMode by mutableStateOf(false)
-    private var showVideoTime by mutableStateOf(false)
+    private var videoSeekToken by mutableIntStateOf(0)
 
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -69,8 +73,15 @@ class MainActivity : ComponentActivity() {
             pdfStateLeft.zoomScroll { scrollBy(Offset(0f, dy)) }
             pdfStateRight.zoomScroll { scrollBy(Offset(0f, dy)) }
         }
-        videoPlayer?.let { it.seekTo(it.currentPosition + (VIDEO_SEEK_MULTIPLIER_MS * dy).toLong()) }
-        showVideoTime = true;
+        videoPlayer?.let { p ->
+            val target = p.currentPosition + (VIDEO_SEEK_MULTIPLIER_MS * dy).toLong()
+            val duration = p.duration
+            p.seekTo(
+                if (duration == C.TIME_UNSET) target.coerceAtLeast(0L)
+                else target.coerceIn(0L, duration)
+            )
+        }
+        videoSeekToken++
     }
 
     private fun openPdf(uri: Uri) {
@@ -106,8 +117,7 @@ class MainActivity : ComponentActivity() {
             prepare()
             playWhenReady = true
         }
-        videoPlaying = true;
-        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, showVideoTime, videoSbsMode, onShowTimeOver = {showVideoTime = false}) } }
+        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, videoSeekToken, videoSbsMode, onVideoPlaying = { videoPlaying = it }) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,10 +132,10 @@ class MainActivity : ComponentActivity() {
             onChangeAdjust = ::changeAdjust,
             onChangeZoom = {f -> zoom = f(zoom) },
             onScrollBy = ::scrollBy,
-            onPdfSelected = { uri -> openPdf(uri); },
-            onVideoSelected = { uri -> openVideo(uri); },
-            onVideoStartStop = { if (videoPlaying) videoPlayer?.pause() else videoPlayer?.play(); videoPlaying = !videoPlaying },
-            onCalibration =  { glassesContent = { GlassesComponent(adjust, zoom) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } }; }
+            onPdfSelected = { uri -> openPdf(uri) },
+            onVideoSelected = { uri -> openVideo(uri) },
+            onVideoStartStop = { if (videoPlaying) videoPlayer?.pause() else videoPlayer?.play() },
+            onCalibration =  { glassesContent = { GlassesComponent(adjust, zoom) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } } }
         ) }
 
         updatePresentations()
@@ -141,6 +151,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         pdfDocument?.close()
         pdfDocument = null
+        videoPlayer?.release()
+        videoPlayer = null
     }
 
     override fun onPause() {
