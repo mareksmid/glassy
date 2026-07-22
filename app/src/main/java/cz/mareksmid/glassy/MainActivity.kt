@@ -29,6 +29,12 @@ import kotlinx.coroutines.launch
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+enum class Mode {
+    PDF,
+    VIDEO,
+    CALIBRATION
+}
+
 @UnstableApi
 class MainActivity : ComponentActivity() {
 
@@ -51,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var videoPlaying by mutableStateOf(false)
     private var videoSbsMode by mutableStateOf(false)
     private var videoSeekToken by mutableIntStateOf(0)
+    private var mode by mutableStateOf<Mode?>(null)
 
     private val pdfStateLeft = PdfViewerState()
     private val pdfStateRight = PdfViewerState()
@@ -106,6 +113,9 @@ class MainActivity : ComponentActivity() {
             glassesContent = pdfDocument?.let { d ->
                 { GlassesComponent(adjust, zoom) { left, _ -> PdfComponent(d, if (left) pdfStateLeft else pdfStateRight) } }
             }
+            if (pdfDocument != null) {
+                mode = Mode.PDF
+            }
         }
     }
 
@@ -118,6 +128,23 @@ class MainActivity : ComponentActivity() {
             playWhenReady = true
         }
         glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, videoSeekToken, videoSbsMode, onVideoPlaying = { videoPlaying = it }) } }
+        if (videoPlayer != null) {
+            mode = Mode.VIDEO
+        }
+    }
+
+    private fun showCalibration() {
+        lifecycleScope.launch {
+            glassesContent = {
+                GlassesComponent(adjust, zoom) { left, adj ->
+                    CalibrationComponent(
+                        adj,
+                        if (left) "left" else "right"
+                    )
+                }
+            }
+        }
+        mode = Mode.CALIBRATION
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,6 +154,8 @@ class MainActivity : ComponentActivity() {
             adjust = dataStore.data.map { prefs -> prefs[ADJUST_KEY] ?: 1.0f }.first()
         }
         setContent { LoadingComponent(
+            mode = mode,
+            videoPlaying = videoPlaying,
             videoSbsMode = videoSbsMode,
             onVideoSbsMode = { videoSbsMode = it },
             onChangeAdjust = ::changeAdjust,
@@ -135,7 +164,7 @@ class MainActivity : ComponentActivity() {
             onPdfSelected = { uri -> openPdf(uri) },
             onVideoSelected = { uri -> openVideo(uri) },
             onVideoStartStop = { if (videoPlaying) videoPlayer?.pause() else videoPlayer?.play() },
-            onCalibration =  { glassesContent = { GlassesComponent(adjust, zoom) { left, adj -> CalibrationComponent(adj, if (left) "left" else "right") } } }
+            onCalibration = ::showCalibration
         ) }
 
         updatePresentations()
