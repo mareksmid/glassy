@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var displayManager: DisplayManager
     private val presentations = HashMap<Int, GlassesPresentation>()
 
-    private val VIDEO_SEEK_MULTIPLIER_MS = 10L
+    private val VIDEO_SEEK_MULTIPLIER_MS = 100L
 
     private val ADJUST_KEY = floatPreferencesKey("adjust")
     private var adjust by mutableFloatStateOf(1.0f)

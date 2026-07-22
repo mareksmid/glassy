@@ -292,7 +292,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer, onVideoPlaying:
         val sbs = sbsMode
         val halfW = viewWidth / 2
         // In SBS each eye shows half the frame width, so its aspect is half the frame's.
-        val eyeAspect = if (sbs) videoAspect / 2f else videoAspect
+        val eyeAspect = if (sbs) videoAspect else videoAspect
         // Fit video width to a half; keep aspect. NDC half-height of the quad within the viewport.
         val yHalf = if (eyeAspect > 0f) (halfW.toFloat() / eyeAspect) / viewHeight else 0.5f
         // A frame taller than the viewport would overflow, so shrink it back to fit inside.
