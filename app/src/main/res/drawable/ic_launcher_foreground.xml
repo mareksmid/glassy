@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glasses artwork (from glassy.svg) scaled/centred into the adaptive-icon safe zone. -->
+    <group
+        android:pivotX="80"
+        android:pivotY="80"
+        android:scaleX="0.571"
+        android:scaleY="0.571"
+        android:translateX="-26"
+        android:translateY="-26">
+        <!-- Left lens: open "G" bowl -->
+        <path
+            android:pathData="M 72,80 A 26,26 0 1 1 64.4,61.6"
+            android:strokeColor="#1A1917"
+            android:strokeWidth="9"
+            android:strokeLineCap="round" />
+        <!-- Bridge / G crossbar -->
+        <path
+            android:pathData="M 58,80 L 88,80"
+            android:strokeColor="#1A1917"
+            android:strokeWidth="9"
+            android:strokeLineCap="round" />
+        <!-- Right lens -->
+        <path
+            android:pathData="M 88,80 a 26,26 0 1 0 52,0 a 26,26 0 1 0 -52,0"
+            android:strokeColor="#1A1917"
+            android:strokeWidth="9" />
+        <!-- Pupils -->
+        <path
+            android:pathData="M 36,80 a 6,6 0 1 0 12,0 a 6,6 0 1 0 -12,0"
+            android:fillColor="#1A1917" />
+        <path
+            android:pathData="M 108,80 a 6,6 0 1 0 12,0 a 6,6 0 1 0 -12,0"
+            android:fillColor="#1A1917" />
+    </group>
+</vector>
