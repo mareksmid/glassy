@@ -219,6 +219,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer, onVideoPlaying:
         glView = null
     }
 
+    @UnstableApi
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = buildProgram(VERTEX_SHADER, FRAGMENT_SHADER)
         aPositionLoc = GLES20.glGetAttribLocation(program, "aPosition")
