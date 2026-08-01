@@ -244,8 +244,7 @@ private class StereoVideoRenderer(private val player: ExoPlayer, onVideoPlaying:
         val s = Surface(st)
         surface = s
 
-        // BgColor (0xFF14161E) matching GlassesComponent
-        GLES20.glClearColor(0.078f, 0.086f, 0.117f, 1f)
+        GLES20.glClearColor(0.0f, 0.0f, 0.0f, 1f) // black
 
         mainHandler.post {
             if (released || surface !== s) return@post

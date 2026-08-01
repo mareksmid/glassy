@@ -30,7 +30,7 @@ fun GlassesComponent(adjust: Float, zoom: Float, modifier: Modifier = Modifier, 
     }
 }
 
-private val BgColor = Color(0xFF14161E)
+private val BgColor = Color.Black
 
 @Composable
 private fun Eye(
