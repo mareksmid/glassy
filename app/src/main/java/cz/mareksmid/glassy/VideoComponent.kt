@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,24 +66,26 @@ fun VideoComponent(
     }
 
     Box(modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                GLSurfaceView(context).apply {
-                    setEGLContextClientVersion(2)
-                    setRenderer(renderer)
-                    renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-                    renderer.attachView(this)
-                }
-            },
-            update = { view ->
-                renderer.setAdjust(adjust)
-                renderer.setZoom(zoom)
-                renderer.setSbsMode(sbsMode)
-                view.requestRender()
-            },
-            onRelease = { renderer.release() },
-        )
+        key(player) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    GLSurfaceView(context).apply {
+                        setEGLContextClientVersion(2)
+                        setRenderer(renderer)
+                        renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+                        renderer.attachView(this)
+                    }
+                },
+                update = { view ->
+                    renderer.setAdjust(adjust)
+                    renderer.setZoom(zoom)
+                    renderer.setSbsMode(sbsMode)
+                    view.requestRender()
+                },
+                onRelease = { renderer.release() },
+            )
+        }
 
         if (positionMs >= 0) {
             Row(Modifier.fillMaxSize()) {
