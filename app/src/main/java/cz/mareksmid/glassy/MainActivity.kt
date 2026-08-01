@@ -8,8 +8,13 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -35,6 +40,9 @@ enum class Mode {
     CALIBRATION
 }
 
+@Composable
+fun Background() = Row(Modifier.fillMaxSize().background(Color(0.0f, 0.2f, 0.4f, 1.0f))) { }
+
 @UnstableApi
 class MainActivity : ComponentActivity() {
 
@@ -51,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private var adjust by mutableFloatStateOf(1.0f)
     private var zoom by mutableFloatStateOf(1.0f)
 
-    private var glassesContent by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var glassesContent by mutableStateOf<@Composable () -> Unit>({ Background() })
     private var pdfDocument by mutableStateOf<PdfDocument?>(null)
     private var videoPlayer by mutableStateOf<ExoPlayer?>(null)
     private var videoPlaying by mutableStateOf(false)
@@ -122,16 +130,17 @@ class MainActivity : ComponentActivity() {
 
     private fun openVideo(uri: Uri) {
         videoPlayer?.release()
-        videoPlayer = ExoPlayer.Builder(this).build().apply {
+        val player = ExoPlayer.Builder(this).build().apply {
             val mediaItem = MediaItem.fromUri(uri)
             setMediaItem(mediaItem)
             prepare()
             playWhenReady = true
         }
-        glassesContent = videoPlayer?.let { p -> { VideoComponent(p, adjust, zoom, videoSeekToken, videoSbsMode, onVideoPlaying = { videoPlaying = it }) } }
-        if (videoPlayer != null) {
-            mode = Mode.VIDEO
+        videoPlayer = player
+        glassesContent = {
+            VideoComponent(player, adjust, zoom, videoSeekToken, videoSbsMode, onVideoPlaying = { videoPlaying = it })
         }
+        mode = Mode.VIDEO
     }
 
     private fun showCalibration() {
