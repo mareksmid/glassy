@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPdf(uri: Uri) {
+        videoPlayer?.pause()
         val loader = SandboxedPdfLoader(this)
         lifecycleScope.launch {
             pdfDocument?.close()
@@ -134,6 +135,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showCalibration() {
+        videoPlayer?.pause()
         lifecycleScope.launch {
             glassesContent = {
                 GlassesComponent(adjust, zoom) { left, adj ->
